@@ -1,0 +1,37 @@
+# 감시 대상 아파트 목록
+# - complex_no: 네이버 부동산 단지번호 (new.land.naver.com/complexes/<번호>)
+#   비워두면 search 키워드로 첫 실행 시 자동 검색 후 저장됩니다.
+# - area_min / area_max: 전용면적(㎡) 범위. 국민평수(34평형) = 전용 84㎡
+# - target_price: (선택) 이 가격(만원) 이하 매물은 무조건 급매로 알림. 예: 150000 = 15억
+# - ref_price: (선택) 기준가(만원, 예: 최근 실거래가). 비우면 현재 매물 중간값 사용
+complexes:
+  - name: 송파레미니스1단지
+    search: 송파레미니스1단지
+    complex_no: null
+    area_min: 83
+    area_max: 86
+    target_price: null
+    ref_price: null
+  - name: 송파레미니스2단지
+    search: 송파레미니스2단지
+    complex_no: null
+    area_min: 83
+    area_max: 86
+    target_price: null
+    ref_price: null
+  - name: 감일파크센트레빌
+    search: 감일파크센트레빌
+    complex_no: null
+    area_min: 83
+    area_max: 86
+    target_price: null
+    ref_price: null
+
+settings:
+  discount_pct: 5            # 기준가 대비 이 % 이상 싸면 급매
+  keywords: [급매, 급처]      # 매물 설명에 포함되면 급매
+  exclude_low_floor: true    # 저층(1~3층, '저')은 급매 판정/중간값 계산에서 제외
+  min_listings_for_median: 3 # 매물이 이보다 적으면 중간값 규칙 미적용
+  daily_summary_hour: 9      # 매일 이 시각에 '급매 있음/없음' 요약 발송 (null이면 끔)
+  active_hours: [0, 23]      # 점검 시간대 (시작시, 종료시)
+  request_delay_sec: 2.0     # 네이버 요청 간 대기(차단 방지)

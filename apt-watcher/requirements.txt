@@ -1,0 +1,5 @@
+requests>=2.31
+PyYAML>=6.0
+python-dotenv>=1.0
+# 선택: 토큰 자동 획득 실패 시 브라우저로 토큰 확보
+# playwright>=1.40
