@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from typing import Optional
 
 from .config import Complex, Watchlist
-from .detector import Bargain, ComplexReport, analyze
+from .detector import Bargain, ComplexReport, analyze, floor_band
 from .naver import NaverLandClient, NaverLandError, format_price
 from .notifier import notify
 from .storage import Store
@@ -32,7 +32,7 @@ def resolve_complex_no(client: NaverLandClient, c: Complex) -> Optional[str]:
 def fmt_article_line(b: Bargain) -> str:
     a = b.article
     return (
-        f"• {format_price(a.price)} | {a.building} {a.floor_info}층 | 전용{a.area_exclusive:g}㎡({a.area_name}) {a.direction}\n"
+        f"• [{floor_band(a.floor_info)}] {format_price(a.price)} | {a.building} {a.floor_info}층 | 전용{a.area_exclusive:g}㎡({a.area_name}) {a.direction}\n"
         f"  사유: {', '.join(b.reasons)}\n"
         f"  {a.description[:60]}\n"
         f"  {a.realtor} | 확인 {a.confirm_ymd}\n"
@@ -49,15 +49,18 @@ def fmt_summary(reports: list[ComplexReport]) -> str:
             lines.append(f"{head}\n  ⚠️ 조회 실패: {r.error}")
             continue
         status = f"🔥 급매 {len(r.bargains)}건" if r.has_bargain else "급매 없음"
-        ref = f"{format_price(r.reference_price)}({r.reference_source})" if r.reference_price else "-"
-        low = format_price(r.min_price) if r.min_price else "-"
-        lines.append(f"{head}\n  {status} | 매물 {len(r.articles)}건 | 최저 {low} | 기준 {ref}")
+        lines.append(f"{head}\n  {status} | 매물 {len(r.articles)}건")
+        for band, st in r.bands.items():
+            if band == "기타" and not st.count:
+                continue
+            low = format_price(st.min_price) if st.min_price else "-"
+            lines.append(f"  - {band}: 최저 {low} ({st.count}건)")
         for b in r.bargains[:5]:
             lines.append("  " + fmt_article_line(b).replace("\n", "\n  "))
     return "\n".join(lines)
 
 
-def check_all(wl: Watchlist, client: NaverLandClient) -> list[ComplexReport]:
+def check_all(wl: Watchlist, client: NaverLandClient, store: Optional[Store] = None) -> list[ComplexReport]:
     reports: list[ComplexReport] = []
     dirty = False
     for c in wl.complexes:
@@ -68,10 +71,11 @@ def check_all(wl: Watchlist, client: NaverLandClient) -> list[ComplexReport]:
                     raise NaverLandError(f"단지를 찾지 못했습니다(검색어: {c.search or c.name})")
                 dirty = True
             arts = client.get_sale_articles(c.complex_no, c.area_min, c.area_max)
-            reports.append(analyze(c, arts, wl.settings))
+            known = store.known_ids(c.complex_no) if store else None
+            reports.append(analyze(c, arts, wl.settings, known))
         except Exception as e:  # noqa: BLE001  — 한 단지 실패가 전체를 막지 않도록
             log.exception("%s 조회 실패", c.name)
-            reports.append(ComplexReport(c, [], None, "-", None, error=str(e)))
+            reports.append(ComplexReport(c, [], error=str(e)))
     if dirty:
         wl.save()
     return reports
@@ -80,7 +84,7 @@ def check_all(wl: Watchlist, client: NaverLandClient) -> list[ComplexReport]:
 def run_once(wl: Watchlist, client: NaverLandClient, store: Store,
              now: Optional[datetime] = None, force_summary: bool = False) -> list[ComplexReport]:
     now = now or datetime.now()
-    reports = check_all(wl, client)
+    reports = check_all(wl, client, store)
 
     new_alerts: list[tuple[ComplexReport, Bargain]] = []
     for r in reports:
@@ -88,9 +92,10 @@ def run_once(wl: Watchlist, client: NaverLandClient, store: Store,
             continue
         drops = store.upsert(r.articles)
         by_no = {b.article.article_no: b for b in r.bargains}
-        # 가격 인하 매물은 급매 사유에 추가 (기존 급매가 아니어도 알림)
+        # 가격 인하: 급매면 사유에 표시, 설정(alert_price_drop) 시 급매가 아니어도 알림
+        alert_drop = bool(wl.settings.get("alert_price_drop"))
         for a in r.articles:
-            if a.article_no in drops:
+            if a.article_no in drops and (alert_drop or a.article_no in by_no):
                 reason = f"가격 인하 {format_price(drops[a.article_no])} → {format_price(a.price)}"
                 if a.article_no in by_no:
                     by_no[a.article_no].reasons.append(reason)

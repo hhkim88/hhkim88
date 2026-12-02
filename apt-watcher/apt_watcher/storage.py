@@ -63,6 +63,10 @@ class Store:
         self.conn.commit()
         return drops
 
+    def known_ids(self, complex_no: str) -> set[str]:
+        rows = self.conn.execute("SELECT article_no FROM listings WHERE complex_no=?", (complex_no,))
+        return {r[0] for r in rows}
+
     def already_alerted(self, article_no: str, price: int) -> bool:
         return self.conn.execute(
             "SELECT 1 FROM alerts WHERE article_no=? AND price=?", (article_no, price)

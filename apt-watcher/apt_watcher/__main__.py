@@ -35,18 +35,16 @@ def main(argv=None) -> int:
     a.add_argument("--area-min", type=float, default=83, help="전용면적 하한 ㎡ (기본 83 = 국민평수)")
     a.add_argument("--area-max", type=float, default=86, help="전용면적 상한 ㎡ (기본 86)")
     a.add_argument("--target-price", type=price_arg, help="목표가 (예: 15억, 14억5000)")
-    a.add_argument("--ref-price", type=price_arg, help="기준가 (예: 최근 실거래가 16억)")
 
     r = sub.add_parser("remove", help="단지 삭제")
     r.add_argument("key", help="이름 또는 단지번호")
 
-    s = sub.add_parser("set", help="단지 설정 변경 (목표가/기준가/면적)")
+    s = sub.add_parser("set", help="단지 설정 변경 (목표가/면적)")
     s.add_argument("key")
     s.add_argument("--area-min", type=float)
     s.add_argument("--area-max", type=float)
     s.add_argument("--target-price", type=price_arg)
-    s.add_argument("--ref-price", type=price_arg)
-    s.add_argument("--clear", choices=["target_price", "ref_price"], action="append")
+    s.add_argument("--clear", choices=["target_price"], action="append")
 
     sr = sub.add_parser("search", help="네이버에서 단지 검색 (단지번호 확인용)")
     sr.add_argument("keyword")
@@ -73,8 +71,6 @@ def main(argv=None) -> int:
             extra = []
             if c.target_price:
                 extra.append(f"목표가 {format_price(c.target_price)}")
-            if c.ref_price:
-                extra.append(f"기준가 {format_price(c.ref_price)}")
             print(f"{i}. {c.name} [단지번호 {c.complex_no or '미확인(첫 실행 시 자동 검색)'}] "
                   f"전용 {c.area_min:g}~{c.area_max:g}㎡ {' '.join(extra)}")
         return 0
@@ -82,7 +78,7 @@ def main(argv=None) -> int:
     if args.cmd == "add":
         c = Complex(name=args.name, complex_no=args.complex_no, search=args.search or args.name,
                     area_min=args.area_min, area_max=args.area_max,
-                    target_price=args.target_price, ref_price=args.ref_price)
+                    target_price=args.target_price)
         wl.add(c)
         wl.save()
         print(f"추가됨: {c.name}")
@@ -99,7 +95,7 @@ def main(argv=None) -> int:
         if not c:
             print(f"등록되지 않은 단지: {args.key}", file=sys.stderr)
             return 1
-        for f in ("area_min", "area_max", "target_price", "ref_price"):
+        for f in ("area_min", "area_max", "target_price"):
             v = getattr(args, f)
             if v is not None:
                 setattr(c, f, v)
@@ -116,7 +112,7 @@ def main(argv=None) -> int:
             print(f"{item.get('complexNo')}\t{item.get('complexName')}\t{item.get('cortarAddress', '')}")
         return 0
     if args.cmd == "status":
-        print(fmt_summary(check_all(wl, client)))
+        print(fmt_summary(check_all(wl, client, Store())))
         return 0
     if args.cmd == "run":
         run_once(wl, client, Store(), force_summary=args.summary)

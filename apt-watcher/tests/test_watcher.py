@@ -3,13 +3,12 @@ from datetime import datetime
 import pytest
 
 from apt_watcher.config import Complex, Watchlist
-from apt_watcher.detector import analyze, floor_number
+from apt_watcher.detector import analyze, floor_band
 from apt_watcher.naver import format_price, parse_article, parse_price
 from apt_watcher.runner import run_once
 from apt_watcher.storage import Store
 
-SETTINGS = {"discount_pct": 5, "keywords": ["급매", "급처"], "exclude_low_floor": True,
-            "min_listings_for_median": 3, "daily_summary_hour": 9}
+SETTINGS = {"low_gap_manwon": 1000, "keywords": [], "alert_price_drop": False, "daily_summary_hour": 9}
 
 
 def raw(no, price, floor="10/25", area2=84.97, area1=112.4, desc="", building="101동", tags=()):
@@ -34,31 +33,63 @@ def test_format_price():
     assert format_price(150000) == "15억"
 
 
-def test_floor_number():
-    assert floor_number("5/25") == 5
-    assert floor_number("저/25") == 2
-    assert floor_number("고/25") is None
+def test_floor_band():
+    assert floor_band("저/25") == "저층"
+    assert floor_band("고/25") == "고층"
+    assert floor_band("3/25") == "저층"
+    assert floor_band("12/25") == "중층"
+    assert floor_band("20/25") == "고층"
+    assert floor_band("B1/20") == "저층"
 
 
-def test_analyze_median_rule_and_area_filter():
+def test_gap_rule_by_floor_band():
     c = Complex(name="A", complex_no="111")
     a = arts([
-        raw(1, "16억"), raw(2, "16억 2,000", building="102동"), raw(3, "16억 5,000", building="103동"),
-        raw(4, "15억", building="104동"),                    # 중간값 16억1천 대비 6.8% ↓ → 급매
-        raw(5, "13억", floor="2/25", building="105동"),       # 저층 → 제외
-        raw(6, "11억", area2=59.9, area1=80),               # 59㎡ → 평형 필터 제외
+        raw(1, "16억", floor="20/25"), raw(2, "16억 3,000", floor="22/25", building="102동"),
+        raw(3, "15억", floor="18/25", building="103동"),    # 고층 최저 16억보다 1억 ↓ → 급매
+        raw(4, "15억 5,000", floor="12/25"), raw(5, "15억 6,000", floor="13/25", building="102동"),
+        raw(6, "15억 4,500", floor="11/25", building="103동"),  # 중층 최저 15.5억보다 500만 ↓ → 아님
+        raw(7, "14억", floor="저/25"),                     # 저층 1건뿐 → 비교 대상 없음
+        raw(8, "11억", area2=59.9, area1=80),             # 59㎡ → 평형 필터 제외
     ])
     rep = analyze(c, a, SETTINGS)
-    assert len(rep.articles) == 5
-    assert rep.reference_price == 161000
-    assert [b.article.article_no for b in rep.bargains] == ["4"]
+    assert len(rep.articles) == 7
+    assert [b.article.article_no for b in rep.bargains] == ["3"]
+    assert rep.bargains[0].gap == 10000
+    assert rep.bands["고층"].min_price == 150000 and rep.bands["저층"].count == 1
+
+
+def test_gap_exactly_1000_is_bargain():
+    c = Complex(name="A", complex_no="111")
+    rep = analyze(c, arts([raw(1, "16억"), raw(2, "15억 9,000", building="102동")]), SETTINGS)
+    assert [b.article.article_no for b in rep.bargains] == ["2"]
+
+
+def test_two_new_cheap_listings_use_existing_low():
+    c = Complex(name="A", complex_no="111")
+    a = arts([raw(1, "16억"), raw(2, "16억 500", building="102동"),
+              raw(3, "15억", building="103동"), raw(4, "15억 1,000", building="104동")])
+    # 1,2는 기존 매물, 3,4는 이번에 새로 나온 매물
+    rep = analyze(c, a, SETTINGS, known_ids={"1", "2"})
+    assert sorted(b.article.article_no for b in rep.bargains) == ["3", "4"]
+    # 기존 매물 정보가 없으면 서로 비교해 3만 급매
+    rep = analyze(c, a, SETTINGS)
+    assert [b.article.article_no for b in rep.bargains] == ["3"]
+
+
+def test_same_unit_different_price_not_compared_with_itself():
+    c = Complex(name="A", complex_no="111")
+    a = arts([raw(1, "15억"), raw(2, "16억")])
+    # 101동 10층 한 집을 두 중개사가 다른 호가로 → 자기 자신과 비교하지 않음
+    ids = [b.article.article_no for b in analyze(c, a, SETTINGS).bargains]
+    assert ids == []
 
 
 def test_keyword_and_target_rules():
     c = Complex(name="A", complex_no="111", target_price=158000)
     a = arts([raw(1, "16억", desc="급매! 올수리"), raw(2, "15억 8,000", building="102동"),
               raw(3, "16억 5,000", building="103동")])
-    rep = analyze(c, a, SETTINGS)
+    rep = analyze(c, a, dict(SETTINGS, keywords=["급매"]))
     ids = {b.article.article_no: b.reasons for b in rep.bargains}
     assert "급매" in ids["1"][0]
     assert any("목표가" in r for r in ids["2"])
@@ -87,7 +118,7 @@ def test_run_once_alerts_once_and_detects_price_drop(tmp_path, capsys):
                    settings=dict(SETTINGS), path=tmp_path / "w.yaml")
     store = Store(":memory:")
     base = [raw(1, "16억"), raw(2, "16억 2,000", building="102동"), raw(3, "16억 5,000", building="103동"),
-            raw(4, "15억", building="104동")]
+            raw(4, "15억", building="104동")]   # 4: 기존 최저 16억보다 1억 ↓
     client = FakeClient({"999": base})
     t = datetime(2026, 12, 2, 10)
 
@@ -98,17 +129,21 @@ def test_run_once_alerts_once_and_detects_price_drop(tmp_path, capsys):
     run_once(wl, client, store, t)                         # 같은 매물 → 재알림 없음
     assert "급매 알림" not in capsys.readouterr().out
 
-    client.data["999"][2] = raw(3, "16억 3,000", building="103동")  # 가격 인하
+    client.data["999"][2] = raw(3, "16억 3,000", building="103동")  # 인하했지만 급매 아님 → 알림 없음
+    run_once(wl, client, store, t)
+    assert "급매 알림" not in capsys.readouterr().out
+
+    client.data["999"][0] = raw(1, "14억 8,000")   # 기존 매물이 14.8억으로 인하 → 다른 기존 최저(15억)보다 2천↓
     run_once(wl, client, store, t)
     out = capsys.readouterr().out
-    assert "가격 인하 16억 5,000 → 16억 3,000" in out
+    assert "급매 알림 1건" in out and "가격 인하 16억 → 14억 8,000" in out
 
 
 def test_daily_summary_once_per_day(tmp_path, capsys):
     wl = Watchlist(complexes=[Complex(name="감일파크센트레빌", complex_no="555")],
                    settings=dict(SETTINGS), path=tmp_path / "w.yaml")
     store = Store(":memory:")
-    client = FakeClient({"555": [raw(1, "15억"), raw(2, "15억 1,000", building="2동"),
+    client = FakeClient({"555": [raw(1, "15억"), raw(2, "15억 500", building="2동"),
                                  raw(3, "15억 2,000", building="3동")]})
     run_once(wl, client, store, datetime(2026, 12, 2, 9))
     assert "급매 없음 — 일일 요약" in capsys.readouterr().out

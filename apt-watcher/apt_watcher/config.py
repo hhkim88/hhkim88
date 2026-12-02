@@ -11,10 +11,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_WATCHLIST = BASE_DIR / "watchlist.yaml"
 
 DEFAULT_SETTINGS = {
-    "discount_pct": 5.0,
-    "keywords": ["급매", "급처"],
-    "exclude_low_floor": True,
-    "min_listings_for_median": 3,
+    "low_gap_manwon": 1000,
+    "keywords": [],
+    "alert_price_drop": False,
     "daily_summary_hour": 9,
     "active_hours": [0, 23],
     "request_delay_sec": 2.0,
@@ -29,7 +28,6 @@ class Complex:
     area_min: float = 83.0
     area_max: float = 86.0
     target_price: Optional[int] = None  # 만원
-    ref_price: Optional[int] = None  # 만원
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -55,7 +53,7 @@ class Watchlist:
             if c.complex_no is not None:
                 c.complex_no = str(c.complex_no)
         settings = dict(DEFAULT_SETTINGS)
-        settings.update(data.get("settings") or {})
+        settings.update({k: v for k, v in (data.get("settings") or {}).items() if k in DEFAULT_SETTINGS})
         return cls(complexes=complexes, settings=settings, path=path)
 
     def save(self) -> None:
