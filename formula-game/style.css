@@ -1,0 +1,69 @@
+:root {
+  --bg: #111827; --panel: #1f2937; --line: #374151; --text: #f9fafb; --muted: #9ca3af;
+  --green: #16a34a; --yellow: #ca8a04; --red: #dc2626; --accent: #6366f1;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; background: var(--bg); color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
+#app { max-width: 480px; margin: 0 auto; padding: 12px 12px 24px; min-height: 100dvh; }
+.top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+h1 { font-size: 20px; margin: 0; }
+h2 { font-size: 14px; margin: 8px 0 6px; color: var(--muted); font-weight: 600; }
+h2 small { font-weight: 400; }
+.conn { font-size: 12px; color: var(--muted); }
+.conn.on::before { content: "● "; color: var(--green); }
+.conn.off::before { content: "● "; color: var(--red); }
+.hidden { display: none !important; }
+.screen { display: flex; flex-direction: column; gap: 12px; }
+.muted { color: var(--muted); }
+
+button, input { font: inherit; border-radius: 10px; border: 1px solid var(--line); }
+button { background: var(--panel); color: var(--text); padding: 12px 16px; cursor: pointer; }
+button:disabled { opacity: .4; }
+button.primary { background: var(--accent); border-color: var(--accent); font-weight: 700; }
+button.ghost { background: transparent; }
+input { background: var(--panel); color: var(--text); padding: 12px; width: 100%; }
+.field { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--muted); }
+.join-row { display: flex; gap: 8px; }
+.join-row input { flex: 1; letter-spacing: 4px; text-align: center; }
+.room-code { font-size: 44px; font-weight: 800; letter-spacing: 8px; text-align: center;
+  background: var(--panel); border-radius: 12px; padding: 16px; }
+
+.rules { background: var(--panel); border-radius: 12px; padding: 10px 14px; font-size: 14px; line-height: 1.6; }
+.rules summary { font-weight: 700; cursor: pointer; }
+.rules ol { padding-left: 18px; margin: 8px 0 0; }
+.chip { padding: 0 6px; border-radius: 4px; font-size: 12px; }
+
+.status { background: var(--panel); border-radius: 10px; padding: 10px 12px; font-size: 15px; text-align: center; }
+
+.boards { display: flex; flex-direction: column; gap: 4px; }
+.board { display: flex; flex-direction: column; gap: 4px; }
+.row { display: grid; grid-template-columns: 22px repeat(9, 1fr); gap: 4px; align-items: center; }
+.row.input { grid-template-columns: repeat(9, 1fr); }
+.row .rn { font-size: 11px; color: var(--muted); text-align: right; }
+.cell { aspect-ratio: 1 / 1; display: flex; align-items: center; justify-content: center;
+  border: 2px solid var(--line); border-radius: 6px; font-size: 20px; font-weight: 700; user-select: none; }
+.board.small .cell { font-size: 13px; border-width: 1px; border-radius: 4px; }
+.board.small .row { grid-template-columns: 22px repeat(9, 1fr); gap: 3px; }
+.board.small .cell { aspect-ratio: auto; height: 24px; }
+.row.input .cell { background: var(--panel); cursor: pointer; }
+.row.input .cell.cursor { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+.green { background: var(--green) !important; border-color: var(--green) !important; }
+.yellow { background: var(--yellow) !important; border-color: var(--yellow) !important; }
+.red { background: var(--red) !important; border-color: var(--red) !important; }
+.pending { opacity: .6; border-style: dashed; }
+
+.hint { min-height: 20px; font-size: 13px; text-align: center; color: var(--muted); }
+.hint.err { color: #fca5a5; }
+.hint.ok { color: #86efac; }
+
+.keypad { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.keypad button { padding: 14px 0; font-size: 20px; font-weight: 700; }
+.keypad button.wide { grid-column: span 3; font-size: 16px; }
+
+.result { background: var(--panel); border-radius: 12px; padding: 16px; text-align: center; display: flex; flex-direction: column; gap: 10px; }
+.result-title { font-size: 26px; font-weight: 800; }
+.secret-line { font-family: ui-monospace, Menlo, monospace; font-size: 20px; letter-spacing: 2px; }
+
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+  background: #000c; padding: 10px 16px; border-radius: 10px; font-size: 14px; z-index: 10; max-width: 90%; }

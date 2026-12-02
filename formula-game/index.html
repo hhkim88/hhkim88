@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#111827">
+  <title>수식 추리 대결</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="app">
+    <header class="top">
+      <h1>수식 추리 대결</h1>
+      <div id="conn" class="conn"></div>
+    </header>
+
+    <!-- 1. 홈 -->
+    <section id="screen-home" class="screen">
+      <label class="field">닉네임
+        <input id="name" maxlength="10" placeholder="플레이어">
+      </label>
+      <button id="btn-create" class="primary">방 만들기</button>
+      <div class="join-row">
+        <input id="join-code" inputmode="numeric" maxlength="6" placeholder="방 코드 6자리">
+        <button id="btn-join">참가</button>
+      </div>
+      <details class="rules">
+        <summary>게임 규칙</summary>
+        <ol>
+          <li>각자 숫자(0~9)와 기호(+ - × ÷ ^ =)로 <b>9자리의 올바른 수식</b>을 비밀로 제출합니다.
+            <br><small>= 는 1개, 09처럼 0으로 시작하는 수 불가, ^ 뒤엔 숫자, 맨 앞/연속 연산자 불가. 계산 순서: ^ → ×÷ → +-</small></li>
+          <li>매 라운드 두 사람이 동시에 상대 수식을 추측해 9칸을 채워 제출합니다. (추측은 말이 안 되는 수식이어도 OK)</li>
+          <li><span class="chip green">초록</span> 자리까지 일치 · <span class="chip yellow">노랑</span> 포함되지만 자리 다름 · <span class="chip red">빨강</span> 없음
+            <br><small>정답에 같은 문자가 2개인데 3개를 넣으면, 초과된 하나는 빨강으로 표시됩니다.</small></li>
+          <li>모두 초록이 되면 정답! <b>더 빠른 라운드</b>에 맞춘 사람이 승리, 같은 라운드면 무승부.</li>
+        </ol>
+      </details>
+    </section>
+
+    <!-- 2. 대기실 -->
+    <section id="screen-lobby" class="screen hidden">
+      <p>상대에게 아래 방 코드나 링크를 보내주세요.</p>
+      <div id="room-code" class="room-code"></div>
+      <button id="btn-share" class="primary">링크 공유 / 복사</button>
+      <p class="muted" id="lobby-status">상대 접속 대기 중…</p>
+      <button id="btn-cancel" class="ghost">취소</button>
+    </section>
+
+    <!-- 3. 비밀 수식 / 4. 플레이 (같은 입력 UI 사용) -->
+    <section id="screen-game" class="screen hidden">
+      <div id="status" class="status"></div>
+      <div id="boards" class="boards hidden">
+        <div class="board-wrap">
+          <h2>내 추측 <small>(상대 수식)</small></h2>
+          <div id="my-board" class="board"></div>
+        </div>
+        <div class="board-wrap opp">
+          <h2><span id="opp-name">상대</span>의 추측 <small>(내 수식: <span id="my-secret-mini"></span>)</small></h2>
+          <div id="opp-board" class="board small"></div>
+        </div>
+      </div>
+      <div id="composer">
+        <div id="input-row" class="row input"></div>
+        <div id="hint" class="hint"></div>
+        <div id="keypad" class="keypad"></div>
+      </div>
+      <div id="result" class="result hidden">
+        <div id="result-title" class="result-title"></div>
+        <div id="result-detail"></div>
+        <button id="btn-rematch" class="primary">다시 하기</button>
+      </div>
+    </section>
+
+    <div id="toast" class="toast hidden"></div>
+  </main>
+
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="logic.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
