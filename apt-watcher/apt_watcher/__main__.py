@@ -19,7 +19,17 @@ def price_arg(s: str) -> int:
     return parse_price(s)
 
 
+def _utf8_console() -> None:
+    """Windows 콘솔(cp949)에서 이모지/한글 출력 시 UnicodeEncodeError 방지."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+
 def main(argv=None) -> int:
+    _utf8_console()
     load_dotenv(BASE_DIR / ".env")
     p = argparse.ArgumentParser(prog="apt_watcher", description="네이버 부동산 급매 감시기")
     p.add_argument("-w", "--watchlist", default=str(DEFAULT_WATCHLIST))
@@ -55,13 +65,15 @@ def main(argv=None) -> int:
     rn.add_argument("--summary", action="store_true", help="요약 알림도 강제로 발송")
     sub.add_parser("loop", help="자동 점검 (daily: 매일 요약 시각 1회, instant: 매시) — 계속 실행")
     sub.add_parser("test-notify", help="알림 채널 테스트")
+    sub.add_parser("setup-telegram", help="텔레그램 봇 연결 (chat id 자동 확인 후 .env 저장)")
+    sub.add_parser("doctor", help="설치·네이버 접속·텔레그램 자가 진단")
 
     args = p.parse_args(argv)
     logging.basicConfig(
         level=logging.DEBUG if args.verbose else logging.INFO,
         format="%(asctime)s %(levelname)s %(message)s",
-        handlers=[logging.StreamHandler(),
-                  logging.FileHandler(BASE_DIR / "apt_watcher.log", encoding="utf-8")],
+        handlers=([logging.StreamHandler()] if sys.stderr else [])  # pythonw(창 없음)에선 파일만
+        + [logging.FileHandler(BASE_DIR / "apt_watcher.log", encoding="utf-8")],
     )
     wl = Watchlist.load(args.watchlist)
 
@@ -105,6 +117,13 @@ def main(argv=None) -> int:
         wl.save()
         print(f"변경됨: {c}")
         return 0
+
+    if args.cmd == "setup-telegram":
+        from .setup_tools import setup_telegram
+        return 0 if setup_telegram() else 1
+    if args.cmd == "doctor":
+        from .setup_tools import doctor
+        return 0 if doctor(wl) else 1
 
     client = NaverLandClient(delay_sec=float(wl.settings.get("request_delay_sec", 2)))
 

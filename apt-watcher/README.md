@@ -7,24 +7,30 @@
 > ⚠️ **반드시 개인 PC(한국 IP)에서 실행하세요.** 네이버 부동산은 해외·클라우드 IP를 차단할 수 있습니다.
 > 네이버의 비공식 내부 API를 사용하므로, 사이트가 바뀌면 수정이 필요할 수 있습니다.
 
-## 1. 설치
+## 1. 설치 (Windows, 3단계)
 
-```bash
-cd apt-watcher
-python -m venv .venv
-# Windows: .venv\Scripts\activate    /  Mac: source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env      # Windows: copy .env.example .env
+1. **Python 설치**: https://www.python.org/downloads/ → 설치 첫 화면에서 **"Add python.exe to PATH" 체크**
+2. **`setup.bat` 더블클릭**: 패키지 설치 → 텔레그램 연결 → 자가 진단까지 자동으로 진행됩니다.
+   - 텔레그램 연결 중 안내에 따라 @BotFather에서 봇을 만들고 토큰을 붙여넣습니다.
+   - 그다음 내 봇에게 아무 메시지나 보내면 chat ID를 자동으로 찾아 저장합니다.
+3. **`register_task.bat` 더블클릭**: 매일 오전 9시 자동 실행이 등록됩니다.
+   - 시간을 바꾸려면 명령창에서 `register_task.bat 08:30`처럼 실행합니다. 삭제는 `unregister_task.bat`.
+   - 9시에 PC가 꺼져 있었으면 다음에 켜질 때 바로 실행됩니다.
+
+지금 바로 메시지를 받아보려면 `run_daily.bat`을 더블클릭하세요.
+
+**Mac/Linux**: `./setup.sh` 하나로 설치, 텔레그램 연결, 매일 9시 cron 등록까지 됩니다.
+
+### 문제가 생기면
+```bat
+.venv\Scripts\python.exe -m apt_watcher doctor
 ```
-
-### 텔레그램 알림 설정 (권장, 5분)
-1. 텔레그램에서 **@BotFather** → `/newbot` → 봇 토큰을 `.env`의 `TELEGRAM_BOT_TOKEN`에 입력
-2. 만든 봇에게 아무 메시지나 보낸 뒤 **@userinfobot**에게서 내 ID를 받아 `TELEGRAM_CHAT_ID`에 입력
-3. `python -m apt_watcher test-notify` → 휴대폰으로 메시지가 오면 성공
+.env, 텔레그램, 네이버 접속, 단지별 조회를 차례로 점검합니다. ❌가 나온 출력을 그대로 공유해 주세요.
 
 ## 2. 사용법
 
 ```bash
+# (명령창에서 apt-watcher 폴더로 이동 후. Windows는 python 대신 .venv\Scripts\python.exe)
 python -m apt_watcher status   # 지금 바로 조회해서 화면에 출력 (첫 실행 시 단지번호 자동 검색·저장)
 python -m apt_watcher daily    # 지금 점검하고 텔레그램으로 '급매 있음/없음' 메시지 발송
 python -m apt_watcher loop     # 켜두면 매일 9시(daily_summary_hour)에 자동으로 daily 실행
@@ -87,31 +93,22 @@ python -m apt_watcher remove 헬리오시티
 
 ## 4. 하루 1번 자동 실행 (매일 오전 9시)
 
-**방법 A — Windows 작업 스케줄러 (권장, 창 없이):**
-작업 스케줄러 → 기본 작업 만들기 → 트리거 "매일 오전 9:00" → 동작 "프로그램 시작":
-- 프로그램: `C:\...\apt-watcher\.venv\Scripts\python.exe`
-- 인수: `-m apt_watcher daily`
-- 시작 위치: `C:\...\apt-watcher`
+- Windows: `register_task.bat` (위 설치 3단계)
+- Mac/Linux: `setup.sh`가 cron에 등록 (`0 9 * * * … apt_watcher daily`)
+- 또는 `python -m apt_watcher loop` 실행 후 창을 켜두기
 
-만든 작업의 속성 → "설정" 탭에서 **"예약된 시작 시간을 놓친 경우 가능한 대로 빨리 작업 시작"**을 체크하세요.
-9시에 PC가 꺼져 있었으면 켜질 때 보냅니다.
-
-**방법 B — Mac/Linux cron:** `crontab -e`
-```
-0 9 * * * cd /path/to/apt-watcher && .venv/bin/python -m apt_watcher daily >> cron.log 2>&1
-```
-
-**방법 C — 간단:** `python -m apt_watcher loop` 실행 후 창을 켜둡니다. 매일 9시에 발송합니다.
-
-※ PC가 절전 모드면 실행되지 않습니다.
+※ PC가 절전 모드면 실행되지 않습니다. 실행 기록은 `apt_watcher.log`에서 확인할 수 있습니다.
 
 **매시간 점검으로 되돌리려면:** `watchlist.yaml`에서 `notify_mode: instant`로 바꾸고 `run`을 매시간 예약하세요.
 그러면 새 급매는 바로 알리고, 9시 요약도 계속 보냅니다.
 
 ## 5. 문제 해결
 
-- **"인증 토큰을 얻지 못했습니다"** →
-  `pip install playwright && playwright install chromium` 후 재실행하면 브라우저로 토큰을 자동으로 받습니다.
+- **네이버 접속 실패** → 회사망·VPN·해외 IP에서는 차단될 수 있습니다. 집 인터넷에서 실행하세요.
+  인증 토큰을 못 받으면 자동으로 모바일 사이트(m.land)로 재시도합니다.
+  그래도 실패하면 `.venv\Scripts\python.exe -m playwright install chromium`을 다시 실행하세요.
+- **단지 검색 실패** → 네이버 부동산에서 단지를 열면 주소창이 `new.land.naver.com/complexes/12345`처럼 바뀝니다.
+  그 번호를 `watchlist.yaml`의 `complex_no`에 넣으세요.
 - **429 오류** → 요청이 많아 일시 차단된 상태입니다. 자동으로 대기 후 재시도합니다. `request_delay_sec`를 늘리세요.
 - **단지 검색이 엉뚱한 단지로 됨** → `search` 명령으로 정확한 단지번호를 확인한 뒤 `watchlist.yaml`의 `complex_no`에 직접 넣으세요.
 - 로그: `apt_watcher.log`, 매물 이력 DB: `data/apt_watcher.db`

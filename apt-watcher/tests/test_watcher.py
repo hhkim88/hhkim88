@@ -194,3 +194,25 @@ def test_watchlist_add_remove_roundtrip(tmp_path):
         wl2.add(Complex(name="X"))
     wl2.remove("1")
     assert not wl2.complexes
+
+
+def test_mobile_fallback(monkeypatch):
+    from apt_watcher.naver import NaverLandClient, NaverLandError
+
+    class Resp:
+        status_code = 200
+        text = ""
+        def __init__(self, data): self._d = data
+        def json(self): return self._d
+
+    pages = {1: {"result": {"moreDataYn": "Y", "list": [
+                 {"atclNo": "1", "tradTpNm": "매매", "prc": 155000, "hanPrc": "15억 5,000",
+                  "spc1": "112", "spc2": "84.9", "flrInfo": "10/25", "bildNm": "101동"},
+                 {"atclNo": "2", "tradTpNm": "매매", "prc": 110000, "spc1": "80", "spc2": "59.9"}]}},
+             2: {"result": {"moreDataYn": "N", "list": [
+                 {"atclNo": "3", "tradTpNm": "매매", "prc": 160000, "spc1": "112", "spc2": "84.9"}]}}}
+    c = NaverLandClient(delay_sec=0)
+    monkeypatch.setattr(c, "_articles_new", lambda *a: (_ for _ in ()).throw(NaverLandError("401")))
+    monkeypatch.setattr(c.session, "get", lambda url, params=None, **k: Resp(pages[params["page"]]))
+    arts = c.get_sale_articles("123", 83, 86)
+    assert [a.article_no for a in arts] == ["1", "3"] and arts[0].price == 155000
