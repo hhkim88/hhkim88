@@ -87,6 +87,14 @@ def format_price(manwon: int) -> str:
     return f"{man:,}만"
 
 
+def format_gap(manwon: int) -> str:
+    """금액 차이 표기: 1000 → '1,000만원', 10000 → '1억원', 12000 → '1억 2,000만원'"""
+    eok, man = divmod(int(manwon), 10000)
+    if eok and man:
+        return f"{eok}억 {man:,}만원"
+    return f"{eok}억원" if eok else f"{man:,}만원"
+
+
 def parse_article(raw: dict, complex_no: str) -> Article:
     price_text = raw.get("dealOrWarrantPrc") or ""
     return Article(

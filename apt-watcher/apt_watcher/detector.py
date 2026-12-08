@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 from .config import Complex
-from .naver import Article, format_price
+from .naver import Article, format_gap, format_price
 
 BANDS = ("저층", "중층", "고층")
 
@@ -114,7 +114,7 @@ def analyze(c: Complex, articles: list[Article], settings: dict,
                 prev_low = min(others)
                 if prev_low - a.price >= gap_min:
                     gap = prev_low - a.price
-                    reasons.append(f"{band} 기존 최저가 {format_price(prev_low)}보다 {gap:,}만원 저렴")
+                    reasons.append(f"{band} 기존 최저가 {format_price(prev_low)}보다 {format_gap(gap)} 저렴")
             if c.target_price and a.price <= int(c.target_price):
                 reasons.append(f"목표가 {format_price(int(c.target_price))} 이하")
             kw = has_keyword(a, keywords)

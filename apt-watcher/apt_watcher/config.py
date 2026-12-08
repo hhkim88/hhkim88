@@ -14,6 +14,7 @@ DEFAULT_SETTINGS = {
     "low_gap_manwon": 1000,
     "keywords": [],
     "alert_price_drop": False,
+    "notify_mode": "daily",
     "daily_summary_hour": 9,
     "active_hours": [0, 23],
     "request_delay_sec": 2.0,

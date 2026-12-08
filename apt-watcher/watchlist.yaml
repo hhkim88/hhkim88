@@ -27,6 +27,7 @@ settings:
   low_gap_manwon: 1000       # 같은 층 구간(저/중/고층) 기존 최저가보다 이 금액(만원) 이상 싸면 급매
   keywords: []               # (선택) 매물 설명에 포함되면 급매. 예: [급매, 급처]
   alert_price_drop: false    # true면 급매가 아니어도 호가 인하 시 알림
-  daily_summary_hour: 9      # 매일 이 시각에 '급매 있음/없음' 요약 발송 (null이면 끔)
-  active_hours: [0, 23]      # 점검 시간대 (시작시, 종료시)
+  notify_mode: daily         # daily: 하루 1번 '급매 있음/없음' 메시지 / instant: 매시 점검 + 신규 급매 즉시 알림
+  daily_summary_hour: 9      # 하루 1번 메시지 보내는 시각
+  active_hours: [0, 23]      # (instant 모드) 점검 시간대
   request_delay_sec: 2.0     # 네이버 요청 간 대기(차단 방지)

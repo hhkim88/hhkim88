@@ -50,9 +50,10 @@ def main(argv=None) -> int:
     sr.add_argument("keyword")
 
     sub.add_parser("status", help="지금 바로 조회해서 현황 출력 (알림 이력 기록 안 함)")
-    rn = sub.add_parser("run", help="1회 점검 (신규 급매만 알림)")
+    sub.add_parser("daily", help="지금 점검하고 '급매 있음/없음' 메시지 발송 (하루 1번 예약 실행용)")
+    rn = sub.add_parser("run", help="1회 점검 (설정된 요약 시각이면 메시지 발송)")
     rn.add_argument("--summary", action="store_true", help="요약 알림도 강제로 발송")
-    sub.add_parser("loop", help="매시 정각 자동 점검 (계속 실행)")
+    sub.add_parser("loop", help="자동 점검 (daily: 매일 요약 시각 1회, instant: 매시) — 계속 실행")
     sub.add_parser("test-notify", help="알림 채널 테스트")
 
     args = p.parse_args(argv)
@@ -113,6 +114,9 @@ def main(argv=None) -> int:
         return 0
     if args.cmd == "status":
         print(fmt_summary(check_all(wl, client, Store())))
+        return 0
+    if args.cmd == "daily":
+        run_once(wl, client, Store(), force_summary=True)
         return 0
     if args.cmd == "run":
         run_once(wl, client, Store(), force_summary=args.summary)

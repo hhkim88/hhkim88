@@ -28,6 +28,11 @@ def test_parse_price(text, expected):
     assert parse_price(text) == expected
 
 
+def test_format_gap():
+    from apt_watcher.naver import format_gap
+    assert [format_gap(x) for x in (1000, 10000, 12000)] == ["1,000만원", "1억원", "1억 2,000만원"]
+
+
 def test_format_price():
     assert format_price(155000) == "15억 5,000"
     assert format_price(150000) == "15억"
@@ -115,7 +120,7 @@ class FakeClient:
 
 def test_run_once_alerts_once_and_detects_price_drop(tmp_path, capsys):
     wl = Watchlist(complexes=[Complex(name="송파레미니스1단지", search="송파레미니스1단지")],
-                   settings=dict(SETTINGS), path=tmp_path / "w.yaml")
+                   settings=dict(SETTINGS, notify_mode="instant"), path=tmp_path / "w.yaml")
     store = Store(":memory:")
     base = [raw(1, "16억"), raw(2, "16억 2,000", building="102동"), raw(3, "16억 5,000", building="103동"),
             raw(4, "15억", building="104동")]   # 4: 기존 최저 16억보다 1억 ↓
@@ -146,9 +151,36 @@ def test_daily_summary_once_per_day(tmp_path, capsys):
     client = FakeClient({"555": [raw(1, "15억"), raw(2, "15억 500", building="2동"),
                                  raw(3, "15억 2,000", building="3동")]})
     run_once(wl, client, store, datetime(2026, 12, 2, 9))
-    assert "급매 없음 — 일일 요약" in capsys.readouterr().out
+    assert "✅ 급매 없음 — 12/02 일일 점검" in capsys.readouterr().out
     run_once(wl, client, store, datetime(2026, 12, 2, 9, 30))
-    assert "일일 요약" not in capsys.readouterr().out
+    assert "일일 점검" not in capsys.readouterr().out
+
+
+def test_daily_mode_one_message_with_bargain(tmp_path, capsys):
+    wl = Watchlist(complexes=[Complex(name="송파레미니스2단지", complex_no="777")],
+                   settings=dict(SETTINGS, notify_mode="daily"), path=tmp_path / "w.yaml")
+    store = Store(":memory:")
+    client = FakeClient({"777": [raw(1, "16억"), raw(2, "16억 2,000", building="102동"),
+                                 raw(3, "15억", building="103동")]})
+    run_once(wl, client, store, datetime(2026, 12, 2, 10))      # 요약 시각(9시) 아님 → 메시지 없음
+    assert "=====" not in capsys.readouterr().out
+    run_once(wl, client, store, datetime(2026, 12, 3, 9))       # 9시 → 하루 1번 메시지
+    out = capsys.readouterr().out
+    assert "🔥 급매 있음 (1건) — 12/03 일일 점검" in out and "🆕" in out
+    assert "고층" in out or "중층" in out
+    run_once(wl, client, store, datetime(2026, 12, 4, 9))       # 다음날: 같은 급매, 신규 표시 없음
+    out = capsys.readouterr().out
+    assert "🔥 급매 있음 (1건)" in out and "🆕" not in out
+
+
+def test_error_reported_in_daily_message(tmp_path, capsys):
+    class Broken(FakeClient):
+        def get_sale_articles(self, *a):
+            raise RuntimeError("HTTP 403")
+    wl = Watchlist(complexes=[Complex(name="X", complex_no="1")], settings=dict(SETTINGS), path=tmp_path / "w.yaml")
+    run_once(wl, Broken({}), Store(":memory:"), datetime(2026, 12, 2, 9))
+    out = capsys.readouterr().out
+    assert "조회실패 1곳" in out and "HTTP 403" in out
 
 
 def test_watchlist_add_remove_roundtrip(tmp_path):
