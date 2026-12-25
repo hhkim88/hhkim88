@@ -84,3 +84,23 @@ def quintile_table(df, tau_hat, n: int = 5, y: str = "y") -> pd.DataFrame:
     rows = {f"Q{q}": nw_t(ls[q]) for q in ls}
     rows[f"Q{n}-Q1"] = nw_t(ls[n] - ls[1])
     return pd.DataFrame(rows, index=["mean", "t"]).T
+
+
+def quintile_slopes(df, score, n: int = 5, y: str = "y") -> pd.DataFrame:
+    """τ̂ 분위별 실현 기울기(수급 1σ 당 수익률)와 분위 내 상관.
+
+    롱숏 수익률은 τ × (분위 내 수급 격차) 라서 분위마다 수급 분산이 다르면 τ̂ 의 정확도를 재지 못한다.
+    slope 는 τ̂ 자체의 검증, corr 는 수급·수익률의 단위 차이까지 없앤 동행 강도다.
+    """
+    d = df[["date", "T", y]].assign(score=np.asarray(score)).dropna()
+    d["q"] = np.ceil(d.groupby("date")["score"].rank(method="first", pct=True) * n).astype(int)
+    k = [d["date"], d["q"]]
+    t = d["T"] - d["T"].groupby(k).transform("mean")
+    r = d[y] - d[y].groupby(k).transform("mean")
+    a = pd.DataFrame({"tr": t * r, "tt": t * t, "rr": r * r}).groupby(k).sum()
+    slope = (a["tr"] / a["tt"]).unstack().dropna()
+    corr = (a["tr"] / np.sqrt(a["tt"] * a["rr"])).unstack().dropna()
+    sd = np.sqrt(a["tt"].groupby("q").mean() / (len(d) / len(slope) / n))
+    rows = {f"Q{q}": (*nw_t(slope[q]), *nw_t(corr[q]), sd[q]) for q in slope}
+    rows[f"Q{n}-Q1"] = (*nw_t(slope[n] - slope[1]), *nw_t(corr[n] - corr[1]), np.nan)
+    return pd.DataFrame(rows, index=["slope", "slope_t", "corr", "corr_t", "수급 σ"]).T

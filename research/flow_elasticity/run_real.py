@@ -14,7 +14,7 @@ import pandas as pd
 
 from .data_krx import CACHE, load_raw
 from .features import HORIZONS, W_COLS, X_COLS, build_panel
-from .models import baseline_ols, daily_ls, fit_causal_forest, nw_t, quintile_table
+from .models import baseline_ols, daily_ls, fit_causal_forest, nw_t, quintile_slopes, quintile_table
 
 PANEL = CACHE / "panel.parquet"
 TEST_YEARS = range(2021, 2027)
@@ -65,6 +65,9 @@ def evaluate() -> None:
         d = p.merge(t, on=["date", "ticker"], validate="one_to_one")
         print(f"\n## τ̂ 학습 {fit_y} → 평가 {y}: 표본외 {len(d):,} 관측, {d.date.min():%Y-%m-%d} ~ {d.date.max():%Y-%m-%d}")
         show("τ̂ 분위별 수급 롱숏 (%)", quintile_table(d, d["tau"], y=y))
+        show("τ̂ 분위별 실현 기울기", quintile_slopes(d, d["tau"], y=y))
+        show("단일 변수 정렬 Q5−Q1 기울기", pd.DataFrame(
+            {c: quintile_slopes(d, d[c], y=y).loc["Q5-Q1"] for c in X_COLS if c != "short_ban"}).T.drop(columns="수급 σ"))
         ls = daily_ls(d, d["tau"], y=y)
         spread = ls[5] - ls[1]
         show("연도별 Q5−Q1", pd.DataFrame(
