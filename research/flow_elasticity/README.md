@@ -33,8 +33,12 @@ python -m research.flow_elasticity.run_real panel           # 이후 ols / cf <�
 ## 실데이터 결과
 `results_real.md` 참조. 당일 동행은 강하고 AI 가 그 강도를 구분하지만, 이후 수익률 예측력은 어떤 국면에서도 확인되지 않았다.
 
+정기변경 분석은 `results_reconstitution.md`: 같은 크기의 외국인 순매수라도 평상시와 패시브 교체일의 당일 수익률이 전혀 다르다.
+
 ## 다음 단계
 - [x] KRX 수집, 패널 점검, walk-forward 검증, 공매도 전환점 비교
-- [ ] 외생 수급 IV: KOSPI200 정기변경(6·12월) 편출입의 예측 비중변화 × 패시브 AUM
+- [x] KOSPI200 정기변경 이벤트 분석 (`reconstitution*.py`, `results_reconstitution.md`)
+- [ ] 발표일 자료를 모아 발표 효과와 실행 효과를 분리
+- [ ] 평상시 수급을 '주도한 수급'과 '받아준 수급'으로 나누는 변수 (프로그램매매, 장중 체결 방향)
 - [ ] 투자주체 확장: 연기금, 투신, 사모, 기타법인
 - [ ] 뉴스 강도(빅카인즈)를 W 에 추가해 정보성 수급 분리
