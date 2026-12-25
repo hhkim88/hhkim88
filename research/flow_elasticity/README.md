@@ -6,21 +6,28 @@
 | 파일 | 역할 |
 |---|---|
 | `data_krx.py` | pykrx 로 KOSPI200(연도별 구성종목 합집합) 투자자별 순매수·시총·가격 수집, 공매도 금지기간 플래그 |
-| `features.py` | 원시 패널 → y(t+1~t+5 초과수익률), T(외국인 순매수/시총, 횡단면 z), X(상태), W(교란 통제) |
+| `features.py` | 원시 패널 → y(t+1~t+h, 하루 건너뛴 t+2~t+6), T(외국인 순매수/시총, 횡단면 z), X(상태), W(교란 통제) |
 | `simulate.py` | 정답 τ(X)를 아는 합성 패널 (수익률 추종·단기반전·뉴스·관측불가 정보 포함) |
 | `models.py` | 교호작용 OLS, CausalForestDML, 이벤트 IV(2SLS), τ̂ 분위별 롱숏 검증 |
+| `run_real.py` | 실데이터 분석: 기간별 평균효과, 상태 교호작용, walk-forward τ̂ 검증 |
+| `test_features.py` | 결과변수 정렬과 look-ahead 검사 |
 | `run_simulation.py` | 방법론 검증 실험 → `results_simulation.md` |
 
 ```bash
 pip install pykrx econml lightgbm statsmodels tabulate
 python -m research.flow_elasticity.run_simulation          # 합성데이터 (~1분)
-python -m research.flow_elasticity.data_krx --start 20180101 --end 20261130   # data.krx.co.kr 접속 필요
+python -m research.flow_elasticity.data_krx                 # data.krx.co.kr 접속 필요, 약 1시간, 이어받기 가능
+python -m research.flow_elasticity.run_real panel           # 이후 ols / cf <연도> / eval
 ```
 
 ## 시뮬레이션에서 확인한 것
-1. **단순 회귀는 편향된다**: 외국인의 수익률 추종과 단기반전이 겹쳐서 평균 τ를 0.138로 추정한다(정답 0.246).
-2. **관측된 교란만 있으면 CausalForestDML이 이질성을 복원한다**: corr(τ̂, τ)=0.87. τ̂ 분위별 롱숏 수익률은 −0.05% → 0.74%로 단조 증가하고, 학습 기간에 없던 공매도 금지 후반 구간을 포함한 검증 기간에서도 유지된다.
-3. **관측불가 정보매매가 있으면 τ̂의 순위는 맞지만 수준이 과대추정된다**(0.41 vs 0.25). 이때 외생 수급 이벤트 IV가 수준을 바로잡는다(0.245). 그래서 실데이터에서는 지수 리밸런싱이나 연기금 규칙 매매로 **수준을 보정**하는 단계가 필수다 (G2).
+수치는 `results_simulation.md`. 시드 1개의 결과이며, 효과 구조를 우리가 정한 가상 데이터이므로 **실제 시장에 대한 증거가 아니다.**
+
+1. **단순 회귀는 편향된다**: 수익률 추종과 단기반전이 겹쳐 평균 τ 를 0.138 로 추정한다 (정답 0.246).
+2. **교란이 모두 관측되면 CausalForestDML 이 이질성을 복원한다**: corr(τ̂, τ)=0.88. 수급 롱숏 수익률은 Q1 −0.06%, Q5 0.86% 이고 차이의 t=5.6. 중간 분위(Q2~Q4)는 구분되지 않는다.
+3. **관측불가 정보매매가 있으면 순위는 맞지만 수준이 과대추정된다** (0.40 vs 0.246). 이벤트 IV 는 0.245 (se 0.037) 로, 비교 대상인 전체기간 정답 0.209 와 1 표준오차 이내다.
+
+학습 기간에는 공매도 금지 첫 8개월(2023-11~2024-06)이 포함돼 있다. 처음 보는 레짐으로의 일반화를 시험한 것이 아니다.
 
 ## 다음 단계 (실데이터)
 - [ ] KRX 수집 후 `build_panel()` 점검 (결측, 상장폐지, 거래정지)

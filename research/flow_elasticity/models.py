@@ -1,6 +1,6 @@
 """추정기 3종.
 
-1) baseline_ols   : G3 베이스라인. y ~ T + T×X + W, 일자 군집 표준오차.
+1) baseline_ols   : G3 베이스라인. y ~ T + T×X + W, Driscoll-Kraay 표준오차.
 2) fit_causal_forest : CausalForestDML 로 τ(X) 추정 (관측 교란 W 를 직교화).
 3) event_iv       : 외생 수급 이벤트만으로 τ 를 식별(2SLS). 관측불가 정보가 있을 때의 기준점.
 """
@@ -13,49 +13,74 @@ from econml.dml import CausalForestDML
 from lightgbm import LGBMRegressor
 
 
-def baseline_ols(df: pd.DataFrame, x_cols: list[str], w_cols: list[str]):
+HAC_LAGS = 10  # 겹치는 5일 수익률의 자기상관을 덮는 시차
+
+
+def _panel_ols(y: pd.Series, X: pd.DataFrame, dates: pd.Series, lags: int = HAC_LAGS):
+    """Driscoll-Kraay 표준오차: 같은 날 종목 간 상관 + 날짜 간 자기상관(겹치는 수익률)을 허용."""
+    o = np.argsort(dates.to_numpy(), kind="stable")
+    t = pd.factorize(dates.to_numpy()[o])[0]
+    return sm.OLS(y.iloc[o], sm.add_constant(X.iloc[o])).fit(
+        cov_type="hac-groupsum", cov_kwds={"time": t, "maxlags": lags})
+
+
+def baseline_ols(df, x_cols, w_cols, y: str = "y", interact: bool = True, lags: int = HAC_LAGS):
+    """y ~ T + T×X + X + W. X 는 (short_ban 제외) 표준화하여 T 계수가 평균 상태의 효과가 되게 한다."""
     X = pd.DataFrame({"T": df["T"]})
     for c in x_cols:
-        X[f"T:{c}"] = df["T"] * df[c]
-        X[c] = df[c]
-    X = sm.add_constant(pd.concat([X, df[w_cols]], axis=1))
-    return sm.OLS(df["y"], X).fit(cov_type="cluster", cov_kwds={"groups": df["date"].factorize()[0]})
+        z = df[c] if c == "short_ban" else (df[c] - df[c].mean()) / df[c].std()
+        X[c] = z
+        if interact:
+            X[f"T:{c}"] = df["T"] * z
+    return _panel_ols(df[y], pd.concat([X, df[w_cols]], axis=1), df["date"], lags)
 
 
-def fit_causal_forest(df: pd.DataFrame, x_cols: list[str], w_cols: list[str], seed: int = 0):
-    lgb = dict(n_estimators=300, learning_rate=0.05, num_leaves=31, min_child_samples=200, verbose=-1)
+def time_block_folds(dates: pd.Series, k: int = 3, embargo: int = 10):
+    """연속 시간 블록 교차적합. 경계 앞뒤 embargo 거래일은 학습에서 제외해 겹치는 수익률 누수를 막는다."""
+    t = pd.factorize(dates, sort=True)[0]
+    edges = np.linspace(0, t.max() + 1, k + 1).astype(int)
+    return [(np.where((t < a - embargo) | (t >= b + embargo))[0], np.where((t >= a) & (t < b))[0])
+            for a, b in zip(edges[:-1], edges[1:])]
+
+
+def fit_causal_forest(df, x_cols, w_cols, y: str = "y", seed: int = 0, n_estimators: int = 400):
+    lgb = dict(n_estimators=200, learning_rate=0.05, num_leaves=31, min_child_samples=200,
+               verbose=-1, random_state=seed)
     cf = CausalForestDML(
-        model_y=LGBMRegressor(**lgb), model_t=LGBMRegressor(**lgb),
-        n_estimators=400, min_samples_leaf=200, max_depth=10,
-        cv=3, random_state=seed,
-    )
-    cf.fit(df["y"].to_numpy(), df["T"].to_numpy(), X=df[x_cols].to_numpy(), W=df[w_cols].to_numpy())
+        model_y=LGBMRegressor(**lgb), model_t=LGBMRegressor(**lgb), n_estimators=n_estimators,
+        min_samples_leaf=200, max_depth=10, max_samples=0.25, inference=False,
+        cv=time_block_folds(df["date"]), random_state=seed)
+    cf.fit(df[y].to_numpy(), df["T"].to_numpy(), X=df[x_cols].to_numpy(), W=df[w_cols].to_numpy())
     return cf
 
 
-def event_iv(df: pd.DataFrame, w_cols: list[str], instrument: str = "shock"):
+def event_iv(df, w_cols, instrument: str = "shock"):
     """평균 τ 의 2SLS. 실데이터에선 instrument = 리밸런싱으로 예측된 기계적 수급."""
+    from statsmodels.sandbox.regression.gmm import IV2SLS
+
+    X = sm.add_constant(df[["T"] + w_cols])
     Z = sm.add_constant(df[[instrument] + w_cols])
-    first = sm.OLS(df["T"], Z).fit()
-    df = df.assign(T_hat=first.fittedvalues)
-    second = sm.OLS(df["y"], sm.add_constant(df[["T_hat"] + w_cols])).fit(
-        cov_type="cluster", cov_kwds={"groups": df["date"].factorize()[0]})
-    return first, second
+    return IV2SLS(df["y"], X, Z).fit()
 
 
-def quintile_table(df: pd.DataFrame, tau_hat: np.ndarray, n: int = 5) -> pd.DataFrame:
-    """τ̂ 분위별로 '순매수 상위 30% − 하위 30%' 의 사후 수익률 차이. 단조 증가하면 판별력 있음."""
-    d = df.assign(tau_hat=tau_hat)
-    d["q"] = d.groupby("date")["tau_hat"].transform(lambda s: pd.qcut(s.rank(method="first"), n, labels=False)) + 1
+def nw_t(s: pd.Series, lags: int = HAC_LAGS) -> tuple[float, float]:
+    r = sm.OLS(s.to_numpy(), np.ones(len(s))).fit(cov_type="HAC", cov_kwds={"maxlags": lags})
+    return float(r.params[0]), float(r.tvalues[0])
 
-    def ls(g):
-        hi, lo = g["T"].quantile(0.7), g["T"].quantile(0.3)
-        return g.loc[g["T"] >= hi, "y"].mean() - g.loc[g["T"] <= lo, "y"].mean()
 
-    daily = d.groupby(["q", "date"]).apply(ls).rename("ls").reset_index()
-    out = daily.groupby("q")["ls"].agg(["mean", "std", "count"])
-    out["t"] = out["mean"] / (out["std"] / np.sqrt(out["count"]))
-    if "tau" in d:
-        out["true_tau"] = d.groupby("q")["tau"].mean()
-    out["tau_hat"] = d.groupby("q")["tau_hat"].mean()
-    return out[[c for c in ["tau_hat", "true_tau", "mean", "t"] if c in out]]
+def daily_ls(df, score, n: int = 5, y: str = "y") -> pd.DataFrame:
+    """일자 × 점수분위별 '순매수 상위 30% − 하위 30%' 사후수익률."""
+    d = df[["date", "T", y]].assign(score=np.asarray(score)).dropna()
+    d["q"] = np.ceil(d.groupby("date")["score"].rank(method="first", pct=True) * n).astype(int)
+    d["r"] = d.groupby(["date", "q"])["T"].rank(pct=True)
+    hi = d[d["r"] >= 0.7].groupby(["date", "q"])[y].mean().unstack()
+    lo = d[d["r"] <= 0.3].groupby(["date", "q"])[y].mean().unstack()
+    return (hi - lo).dropna()
+
+
+def quintile_table(df, tau_hat, n: int = 5, y: str = "y") -> pd.DataFrame:
+    """τ̂ 분위별 수급 롱숏. 마지막 행(상위−하위)이 판별력 검정이다."""
+    ls = daily_ls(df, tau_hat, n, y)
+    rows = {f"Q{q}": nw_t(ls[q]) for q in ls}
+    rows[f"Q{n}-Q1"] = nw_t(ls[n] - ls[1])
+    return pd.DataFrame(rows, index=["mean", "t"]).T

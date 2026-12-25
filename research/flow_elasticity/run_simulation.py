@@ -16,7 +16,7 @@ from .models import baseline_ols, event_iv, fit_causal_forest, quintile_table
 from .simulate import simulate
 
 OUT = Path(__file__).parent / "results_simulation.md"
-SPLIT = "2024-07-01"  # 학습: 공매도 금지 이전+초기 / 검증: 금지 후반 + 재개 이후
+SPLIT = "2024-07-01"  # 학습에도 공매도 금지 첫 8개월이 포함된다
 
 
 def run(kappa: float, lines: list[str]) -> None:
@@ -30,7 +30,7 @@ def run(kappa: float, lines: list[str]) -> None:
     ols = baseline_ols(tr, X_COLS, w_obs)
     cf = fit_causal_forest(tr, X_COLS, w_obs)
     tau_hat = cf.effect(te[X_COLS].to_numpy())
-    _, iv = event_iv(df, w_obs)
+    iv = event_iv(df, w_obs)
 
     lines += [
         f"\n## 시나리오 κ = {kappa}  ({'관측불가 정보매매 있음' if kappa else '교란이 모두 관측됨'})\n",
@@ -39,9 +39,9 @@ def run(kappa: float, lines: list[str]) -> None:
         f"| 단순 회귀 y~T (검증기간) | {naive:.3f} | {true_ate:.3f} | 수익률 추종·뉴스 교란 미통제 |",
         f"| CausalForestDML (검증기간) | {tau_hat.mean():.3f} | {true_ate:.3f} | corr(τ̂, τ) = {np.corrcoef(tau_hat, te['tau'])[0, 1]:.3f}, "
         f"RMSE = {np.sqrt(np.mean((tau_hat - te['tau']) ** 2)):.3f} |",
-        f"| 이벤트 IV 2SLS (전체) | {iv.params['T_hat']:.3f} (se {iv.bse['T_hat']:.3f}) | {df['tau'].mean():.3f} | 외생 수급만 사용 |",
+        f"| 이벤트 IV 2SLS (전체) | {iv.params['T']:.3f} (se {iv.bse['T']:.3f}) | {df['tau'].mean():.3f} | 외생 수급만 사용 |",
         "",
-        "**베이스라인 OLS 교호작용 계수 (학습기간)** — 정답: illiq⁺ 0.12(선형근사), short_ban 0.10, retail_absorb −0.08",
+        "**베이스라인 OLS 교호작용 계수 (학습기간)** — X 는 1표준편차 단위 (short_ban 은 0/1, 정답 0.10)",
         "",
         "| 항 | 계수 | t |",
         "|---|---|---|",
