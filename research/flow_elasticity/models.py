@@ -25,10 +25,10 @@ def _panel_ols(y: pd.Series, X: pd.DataFrame, dates: pd.Series, lags: int = HAC_
 
 
 def baseline_ols(df, x_cols, w_cols, y: str = "y", interact: bool = True, lags: int = HAC_LAGS):
-    """y ~ T + T×X + X + W. X 는 (short_ban 제외) 표준화하여 T 계수가 평균 상태의 효과가 되게 한다."""
+    """y ~ T + T×X + X + W. X 는 (short_ban 제외) 표준화·±3σ 절단하여 T 계수가 평균 상태의 효과가 되게 한다."""
     X = pd.DataFrame({"T": df["T"]})
     for c in x_cols:
-        z = df[c] if c == "short_ban" else (df[c] - df[c].mean()) / df[c].std()
+        z = df[c] if c == "short_ban" else ((df[c] - df[c].mean()) / df[c].std()).clip(-3, 3)
         X[c] = z
         if interact:
             X[f"T:{c}"] = df["T"] * z
