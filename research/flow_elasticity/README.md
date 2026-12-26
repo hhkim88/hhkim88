@@ -42,6 +42,7 @@ python -m research.flow_elasticity.run_real panel           # 이후 ols / cf <�
 - [x] KOSPI200 정기변경 이벤트 분석 (`reconstitution*.py`, `results_reconstitution.md`)
 - [ ] 발표일 자료를 모아 발표 효과와 실행 효과를 분리
 - [x] 주도/받아준 수급 구분 모델 (`initiator*.py`, `results_initiator.md`). 당일 사후 진단용이며 예측력은 없다
+- [ ] `kis_collect.py` 로 일별 매수·매도 체결량 수집 (사용자 PC 에서 실행, API 가 9443 포트라 클라우드에서는 불가)
 - [ ] 장중 체결 방향·프로그램매매로 주가에 의존하지 않는 정답 라벨 만들기
 - [ ] 투자주체 확장: 연기금, 투신, 사모, 기타법인
 - [ ] 뉴스 강도(빅카인즈)를 W 에 추가해 정보성 수급 분리
