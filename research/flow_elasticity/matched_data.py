@@ -31,7 +31,7 @@ def main(what: str) -> None:
     OUT.mkdir(exist_ok=True)
     _, cal, days0 = events_and_calendar()
     cols = {"TDD_CLSPRC": "close", "FLUC_RT": "ret_pct", "MKTCAP": "mcap", "ACC_TRDVAL": "value"}
-    for d0 in days0[::-1] if what == "price_rev" else days0:
+    for d0 in days0:
         i = cal.get_loc(d0)
         path = OUT / f"flow_{d0:%Y%m%d}.parquet"
         if what == "flow" and not path.exists():
@@ -51,12 +51,15 @@ def main(what: str) -> None:
                 parts.append(x.rename_axis("ticker").reset_index().assign(win=win))
             pd.concat(parts).to_parquet(path)
         path = OUT / f"price_{d0:%Y%m%d}.parquet"
-        if what.startswith("price") and not path.exists():
+        if what == "price" and not path.exists():
             fr = []
             for d in cal[i - PRE:i + POST + 1]:
-                r = _polite(f"price {d:%Y%m%d}", lambda: 전종목시세().fetch(d.strftime("%Y%m%d"), "STK"))
-                x = r[list(cols)].rename(columns=cols).apply(lambda c: pd.to_numeric(c.str.replace(",", ""), errors="coerce"))
-                fr.append(x.assign(date=d, ticker=r["ISU_SRT_CD"], name=r["ISU_ABBRV"]))
+                day = OUT / f"day_{d:%Y%m%d}.parquet"  # 중간에 멈춰도 이어받도록 하루씩 저장
+                if not day.exists():
+                    r = _polite(f"price {d:%Y%m%d}", lambda: 전종목시세().fetch(d.strftime("%Y%m%d"), "STK"))
+                    x = r[list(cols)].rename(columns=cols).apply(lambda c: pd.to_numeric(c.str.replace(",", ""), errors="coerce"))
+                    x.assign(date=d, ticker=r["ISU_SRT_CD"], name=r["ISU_ABBRV"]).to_parquet(day)
+                fr.append(pd.read_parquet(day))
             pd.concat(fr, ignore_index=True).to_parquet(path)
         print(f"{what} {d0:%Y-%m-%d} done", flush=True)
 
