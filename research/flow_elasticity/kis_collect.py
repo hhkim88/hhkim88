@@ -62,7 +62,9 @@ class KIS:
                     rows = [x for x in j.get("output2") or [] if x.get("stck_bsop_date")]
                     d = pd.DataFrame(rows, columns=["stck_bsop_date", "total_shnu_qty", "total_seln_qty"])
                     d.columns = ["date", "buy_qty", "sell_qty"]
-                    d["date"] = pd.to_datetime(d["date"])
+                    # 상장 전·폐지 후 구간은 날짜가 "0" 인 행이 온다
+                    d["date"] = pd.to_datetime(d["date"].astype(str), format="%Y%m%d", errors="coerce")
+                    d = d.dropna(subset=["date"])
                     for c in ("buy_qty", "sell_qty"):
                         d[c] = pd.to_numeric(d[c], errors="coerce")
                     return d[d["date"].between(start, end)]
@@ -109,7 +111,10 @@ def main() -> None:
         path = PARTS / f"{t}.parquet"
         if not path.exists():
             try:
-                one(api, t, first, a.end).to_parquet(path)
+                d = one(api, t, first, a.end)
+                if d.empty:
+                    print(f"자료 없음 {t}")
+                d.to_parquet(path)
                 bad = 0
             except ApiError as exc:
                 print(f"건너뜀 {exc}")
