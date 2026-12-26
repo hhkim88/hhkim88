@@ -35,10 +35,13 @@ python -m research.flow_elasticity.run_real panel           # 이후 ols / cf <�
 
 정기변경 분석은 `results_reconstitution.md`: 같은 크기의 외국인 순매수라도 평상시와 패시브 교체일의 당일 수익률이 전혀 다르다.
 
+특정일 판정: `python -m research.flow_elasticity.initiator_score 2026-11-30`
+
 ## 다음 단계
 - [x] KRX 수집, 패널 점검, walk-forward 검증, 공매도 전환점 비교
 - [x] KOSPI200 정기변경 이벤트 분석 (`reconstitution*.py`, `results_reconstitution.md`)
 - [ ] 발표일 자료를 모아 발표 효과와 실행 효과를 분리
-- [ ] 평상시 수급을 '주도한 수급'과 '받아준 수급'으로 나누는 변수 (프로그램매매, 장중 체결 방향)
+- [x] 주도/받아준 수급 구분 모델 (`initiator*.py`, `results_initiator.md`). 당일 사후 진단용이며 예측력은 없다
+- [ ] 장중 체결 방향·프로그램매매로 주가에 의존하지 않는 정답 라벨 만들기
 - [ ] 투자주체 확장: 연기금, 투신, 사모, 기타법인
 - [ ] 뉴스 강도(빅카인즈)를 W 에 추가해 정보성 수급 분리

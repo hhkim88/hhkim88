@@ -56,3 +56,15 @@ def test_halted_and_nonmember_rows_dropped():
     assert not ((p["date"] == t) & (p["ticker"] == "000003")).any()
     assert "000004" not in set(p["ticker"])
     assert (p["ticker"] == "000003").sum() > 50
+
+
+def test_initiator_features_ignore_same_day_return():
+    """당일 수익률을 바꿔도 주도/수용 모델의 입력은 변하지 않아야 한다 (동어반복 방지)."""
+    from .initiator import FEATURES, build
+    raw = fake_raw()
+    t = raw["date"].unique()[120]
+    alt = raw.copy()
+    alt.loc[alt["date"] == t, "ret_pct"] = alt.loc[alt["date"] == t, "ret_pct"] * -3 + 1
+    a, b = (build(build_panel(x), x).set_index(["date", "ticker"]) for x in (raw, alt))
+    pd.testing.assert_frame_equal(a.loc[t, FEATURES], b.loc[t, FEATURES])
+    assert not np.allclose(a.loc[t, "z"], b.loc[t, "z"])
