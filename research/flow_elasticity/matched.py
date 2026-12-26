@@ -108,6 +108,16 @@ def flow_match(T: pd.DataFrame, pool: pd.DataFrame, use: list[str], k: int = 10,
     return d.assign(diff=d["act"] - d["norm"])
 
 
+def quarter_expiries(cal: pd.DatetimeIndex) -> list[pd.Timestamp]:
+    """정기변경이 없는 3·9월 만기일. 목요일이 휴장이면 직전 거래일."""
+    q = []
+    for y in range(cal[0].year, cal[-1].year + 1):
+        for m in (3, 9):
+            d = pd.date_range(f"{y}-{m:02d}-01", periods=14)
+            q.append(cal[cal.searchsorted(d[d.weekday == 3][1], side="right") - 1])
+    return q
+
+
 def show(title, df):
     print(f"\n### {title}\n\n{pd.DataFrame(df).round(3).to_markdown()}", flush=True)
 
@@ -139,11 +149,7 @@ def main() -> None:
 
     # B, C
     near = pd.DatetimeIndex(np.unique(np.concatenate([cal[max(0, cal.get_loc(d) - 5):cal.get_loc(d) + 6] for d in ev["day0"].unique()])))
-    q = []  # 3·9월 만기일
-    for y in range(2018, 2027):
-        for mth in (3, 9):
-            thu = pd.date_range(f"{y}-{mth:02d}-01", periods=14)
-            q.append(cal[cal.searchsorted(thu[thu.weekday == 3][1], side="right") - 1])
+    q = quarter_expiries(cal)
     pool = n[~n["date"].isin(near) & ~n["date"].isin(q)]
     T = {"B. 편입·편출 종목": tr[tr["foreign"].abs() >= .25],
          "C1. 3·9월 만기일": n[n["date"].isin(q) & (n["foreign"].abs() >= .25)].rename(columns={"date": "event"}),
