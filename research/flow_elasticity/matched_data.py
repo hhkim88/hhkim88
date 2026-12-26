@@ -12,7 +12,7 @@ from .data_krx import CACHE, _polite
 from .reconstitution_data import EVENTS
 
 OUT = CACHE / "matched"
-PRE, POST = 40, 20
+PRE, POST = 40, 5
 # KRX 의 '외국인합계' = 외국인 + 기타외국인
 INVESTORS = {"7050": "inst", "8000": "retail", "9000": "f1", "9001": "f2"}
 
@@ -31,12 +31,12 @@ def main(what: str) -> None:
     OUT.mkdir(exist_ok=True)
     _, cal, days0 = events_and_calendar()
     cols = {"TDD_CLSPRC": "close", "FLUC_RT": "ret_pct", "MKTCAP": "mcap", "ACC_TRDVAL": "value"}
-    for d0 in days0:
+    for d0 in days0[::-1] if what == "price_rev" else days0:
         i = cal.get_loc(d0)
         path = OUT / f"flow_{d0:%Y%m%d}.parquet"
         if what == "flow" and not path.exists():
             parts = []
-            for win, a, b in [("pre20", -20, -1), ("day0", 0, 0), ("post5", 1, 5)]:
+            for win, a, b in [("day0", 0, 0)]:
                 s, e = cal[i + a].strftime("%Y%m%d"), cal[i + b].strftime("%Y%m%d")
                 x = {}
                 for k, name in INVESTORS.items():
@@ -51,7 +51,7 @@ def main(what: str) -> None:
                 parts.append(x.rename_axis("ticker").reset_index().assign(win=win))
             pd.concat(parts).to_parquet(path)
         path = OUT / f"price_{d0:%Y%m%d}.parquet"
-        if what == "price" and not path.exists():
+        if what.startswith("price") and not path.exists():
             fr = []
             for d in cal[i - PRE:i + POST + 1]:
                 r = _polite(f"price {d:%Y%m%d}", lambda: 전종목시세().fetch(d.strftime("%Y%m%d"), "STK"))

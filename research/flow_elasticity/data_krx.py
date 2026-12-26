@@ -32,8 +32,8 @@ def short_ban_flag(dates: pd.DatetimeIndex) -> pd.Series:
 
 
 def _polite(label: str, fn, pause: float = 0.4):
-    """재시도 3회(점증 대기). 그래도 실패하면 예외를 올려 수집을 멈춘다 (서버를 계속 두드리지 않는다)."""
-    for wait in (15, 60, 180, None):
+    """재시도 4회(점증 대기). 그래도 실패하면 예외를 올려 수집을 멈춘다 (서버를 계속 두드리지 않는다)."""
+    for wait in (4, 15, 60, 180, None):
         try:
             out = fn()
             time.sleep(pause)
