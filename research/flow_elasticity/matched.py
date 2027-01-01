@@ -42,12 +42,12 @@ def nearest(x: np.ndarray, pool: np.ndarray, sd: np.ndarray, k: int) -> np.ndarr
     return np.argsort((((pool - x) / sd) ** 2).sum(axis=1), kind="stable")[:k]
 
 
-def event_cross_section() -> pd.DataFrame:
-    """이벤트마다 KOSPI 보통주 전체의 짝 변수, 구간 수익률, 당일 수급."""
-    ev, cal, days0 = events_and_calendar()
+def event_cross_section(src=None, folder=OUT) -> pd.DataFrame:
+    """이벤트마다 시장 보통주 전체의 짝 변수, 구간 수익률, 당일 수급. src = (이벤트, 달력, 분석일)."""
+    ev, cal, days0 = src or events_and_calendar()
     out = []
     for d0 in days0:
-        p = pd.read_parquet(OUT / f"price_{d0:%Y%m%d}.parquet")
+        p = pd.read_parquet(folder / f"price_{d0:%Y%m%d}.parquet")
         p = p[p["ticker"].str.endswith("0") & ~p["name"].str.contains("스팩|리츠")]
         i = cal.get_loc(d0)
         P = {c: p.pivot(index="date", columns="ticker", values=c).reindex(cal[i - PRE:i + 6]) for c in ["ret_pct", "mcap", "value"]}
@@ -58,7 +58,7 @@ def event_cross_section() -> pd.DataFrame:
                           "turn": np.log((val.iloc[:z - 20] / cap.iloc[:z - 20]).mean()),
                           "r0": r.iloc[z], "r1": r.iloc[z + 1], "r1_5": r.iloc[z + 1:z + 6].sum(),
                           "volx": np.log(val.iloc[z] / val.iloc[:z - 20].mean()), "cap1": cap.iloc[z - 1]})[good]
-        f = pd.read_parquet(OUT / f"flow_{d0:%Y%m%d}.parquet").query("win == 'day0'").set_index("ticker")
+        f = pd.read_parquet(folder / f"flow_{d0:%Y%m%d}.parquet").query("win == 'day0'").set_index("ticker")
         for c in ["inst", "foreign", "retail"]:
             x[c] = f[c].reindex(x.index).fillna(0) / x["cap1"] * 100
         g = ev[ev["day0"] == d0].set_index("ticker")["change"]
@@ -69,9 +69,9 @@ def event_cross_section() -> pd.DataFrame:
     return pd.concat(out, ignore_index=True)
 
 
-def normal_days() -> pd.DataFrame:
-    """KOSPI200 이력 296종목의 종목·일. 시점별 구성종목만, 짝 변수는 event_cross_section 과 같은 시차로 만든다."""
-    raw = load_raw()
+def normal_days(raw: pd.DataFrame | None = None) -> pd.DataFrame:
+    """시점별 지수 구성종목의 종목·일 (기본 KOSPI200). 짝 변수는 event_cross_section 과 같은 시차로 만든다."""
+    raw = load_raw() if raw is None else raw
     g = raw.groupby("ticker")
     w = lambda s, fn: s.groupby(raw["ticker"]).transform(fn)
     cap1 = g["mcap"].shift(1)
