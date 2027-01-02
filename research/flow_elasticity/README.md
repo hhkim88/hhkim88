@@ -42,6 +42,7 @@ python -m research.flow_elasticity.run_real panel           # 이후 ols / cf <�
 - [x] KOSPI200 정기변경 이벤트 분석 (`reconstitution*.py`, `results_reconstitution.md`)
 - [x] 비슷한 종목·같은 크기 수급과의 짝맞춤 비교 (`matched*.py`, `results_matched.md`)
 - [x] KOSDAQ150 재현 (`kosdaq*.py`, `results_kosdaq.md`). 사전 판단 '재현'. 단, 거래 상대방만으로는 차이가 설명되지 않는다
+- [x] 외국인·기관 동반 매수의 5일 예측력 (`joint_buy.py`, `results_joint_buy.md`). 확인되지 않음
 - [ ] 발표일 자료를 모아 발표 효과와 실행 효과를 분리
 - [x] 주도/받아준 수급 구분 모델 (`initiator*.py`, `results_initiator.md`). 당일 사후 진단용이며 예측력은 없다
 - [x] `kis_collect.py` 로 일별 매수·매도 체결량 수집 (사용자 PC), `trade_direction*.py` 분석, `results_trade_direction.md`
